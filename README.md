@@ -1,0 +1,1 @@
+# kbas-catalogo-ean
