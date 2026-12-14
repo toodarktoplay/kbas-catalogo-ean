@@ -1,0 +1,6 @@
+streamlit
+pandas
+openpyxl
+pypdf
+pdfminer.six
+reportlab
