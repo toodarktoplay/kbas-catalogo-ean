@@ -1,6 +1,6 @@
 streamlit
 pandas
 openpyxl
-pypdf
+pypdf>=5
 pdfminer.six
 reportlab

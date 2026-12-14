@@ -100,12 +100,12 @@ def leer_eans(excels):
 
 
 def poner_codigos(pdf_bytes, eans, modulo_mm, minimo_mm, alto_mm, margen_mm, separacion_mm, progreso=None):
-    lector = PdfReader(io.BytesIO(pdf_bytes))
-    escritor = PdfWriter()
+    # el escritor es una copia del PDF original: así cada página pertenece al escritor (pypdf 7 lo exige)
+    escritor = PdfWriter(clone_from=io.BytesIO(pdf_bytes))
     paginas = list(extract_pages(io.BytesIO(pdf_bytes)))
     puestos, sin_ean, sin_sitio, reducidos, a_la_izquierda = [], [], [], [], []
 
-    for n, (lp, pp) in enumerate(zip(paginas, lector.pages), 1):
+    for n, (lp, pp) in enumerate(zip(paginas, escritor.pages), 1):
         ancho_pag = float(pp.mediabox.width)
         alto_pag = float(pp.mediabox.height)
         buf = io.BytesIO()
@@ -172,7 +172,6 @@ def poner_codigos(pdf_bytes, eans, modulo_mm, minimo_mm, alto_mm, margen_mm, sep
         if dibujados:
             buf.seek(0)
             pp.merge_page(PdfReader(buf).pages[0])
-        escritor.add_page(pp)
         if progreso:
             progreso(n / len(paginas))
 
