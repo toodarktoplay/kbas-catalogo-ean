@@ -81,7 +81,7 @@ def dibujar_ean(c, x0, arriba, ean, modulo_mm, alto_mm, fuente):
 
 # ---------------- Lógica ----------------
 def leer_eans(excels):
-    eans, malos = {}, []
+    eans, malos, recolocados = {}, [], []
     for f in excels:
         df = pd.read_excel(io.BytesIO(f.getvalue()))
         if "Ref." not in df.columns:
@@ -89,14 +89,21 @@ def leer_eans(excels):
         col = next((c for c in COLUMNAS_EAN if c in df.columns), None)
         if col is None:
             raise ValueError(f"{f.name}: falta la columna 'Barcode' (el EAN)")
-        for ref, b in zip(df["Ref."], df[col]):
-            ref = str(ref).strip().upper()
+        for _, fila in df.iterrows():
+            ref = str(fila["Ref."]).strip().upper()
+            b = fila[col]
             e = limpiar_ean(b)
+            if not e:
+                # fila descuadrada (p. ej. composición larga con FORRO): busca el EAN en el resto de la fila
+                candidatos = {limpiar_ean(v) for k, v in fila.items() if k not in ("Ref.", col)} - {None}
+                if len(candidatos) == 1:
+                    e = candidatos.pop()
+                    recolocados.append(ref)
             if e:
                 eans[ref] = e
             elif str(b).strip() not in ("", "nan", "None"):
                 malos.append(f"{ref}: '{b}'")
-    return eans, malos
+    return eans, malos, recolocados
 
 
 def poner_codigos(pdf_bytes, eans, modulo_mm, minimo_mm, alto_mm, margen_mm, separacion_mm, progreso=None):
@@ -208,7 +215,7 @@ if not (pdf and excels):
 
 if st.button("Poner códigos EAN", type="primary"):
     try:
-        eans, malos = leer_eans(excels)
+        eans, malos, recolocados = leer_eans(excels)
     except Exception as e:
         st.error(f"No he podido leer el Excel: {e}")
         st.stop()
@@ -230,6 +237,9 @@ if st.button("Poner códigos EAN", type="primary"):
     if sin_ean:
         st.warning(f"**{len(sin_ean)} referencias sin EAN** (no están en los Excel subidos o el EAN está vacío): "
                    + ", ".join(sin_ean))
+    if recolocados:
+        with st.expander(f"{len(recolocados)} filas descuadradas en el Excel: EAN encontrado en otra columna"):
+            st.text("\n".join(recolocados))
     if malos:
         st.warning(f"**EAN incorrectos en el ERP** (dígito de control mal): " + ", ".join(malos))
     if sin_sitio:
