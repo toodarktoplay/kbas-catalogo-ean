@@ -231,7 +231,7 @@ if st.button("Poner códigos EAN", type="primary"):
     barra.empty()
     # se guarda el resultado para que no se pierda cuando la página se recarga (p. ej. al descargar)
     st.session_state["ean_resultado"] = dict(
-        salida=salida, puestos=puestos, sin_ean=sin_ean, sin_sitio=sin_sitio, reducidos=reducidos, izq=izq,
+        salida=salida.getvalue() if hasattr(salida, "getvalue") else salida, puestos=puestos, sin_ean=sin_ean, sin_sitio=sin_sitio, reducidos=reducidos, izq=izq,
         malos=malos, recolocados=recolocados, minimo=minimo, nombre=f"{os.path.splitext(pdf.name)[0]}_EAN.pdf")
 
 r = st.session_state.get("ean_resultado")
