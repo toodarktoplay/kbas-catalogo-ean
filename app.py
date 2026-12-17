@@ -214,6 +214,7 @@ if not (pdf and excels):
     st.stop()
 
 if st.button("Poner códigos EAN", type="primary"):
+    st.session_state.pop("ean_resultado", None)
     try:
         eans, malos, recolocados = leer_eans(excels)
     except Exception as e:
@@ -228,30 +229,43 @@ if st.button("Poner códigos EAN", type="primary"):
         st.error(f"No he podido procesar el PDF: {e}")
         st.stop()
     barra.empty()
+    # se guarda el resultado para que no se pierda cuando la página se recarga (p. ej. al descargar)
+    st.session_state["ean_resultado"] = dict(
+        salida=salida, puestos=puestos, sin_ean=sin_ean, sin_sitio=sin_sitio, reducidos=reducidos, izq=izq,
+        malos=malos, recolocados=recolocados, minimo=minimo, nombre=f"{os.path.splitext(pdf.name)[0]}_EAN.pdf")
 
-    if not puestos and not sin_ean:
+r = st.session_state.get("ean_resultado")
+if r:
+    if not r["puestos"] and not r["sin_ean"]:
         st.error("No he encontrado ninguna referencia en el PDF. ¿Las referencias están como texto "
                  "(se pueden seleccionar y copiar) o convertidas a contornos?")
         st.stop()
-    st.success(f"{len(puestos)} códigos puestos.")
-    if sin_ean:
-        st.warning(f"**{len(sin_ean)} referencias sin EAN** (no están en los Excel subidos o el EAN está vacío): "
-                   + ", ".join(sin_ean))
-    if recolocados:
-        with st.expander(f"{len(recolocados)} filas descuadradas en el Excel: EAN encontrado en otra columna"):
-            st.text("\n".join(recolocados))
-    if malos:
-        st.warning(f"**EAN incorrectos en el ERP** (dígito de control mal): " + ", ".join(malos))
-    if sin_sitio:
-        st.error(f"**Sin sitio para el código** (revisa la maqueta): " + ", ".join(sin_sitio))
-    if izq:
-        with st.expander(f"{len(izq)} códigos puestos a la izquierda de la referencia (a la derecha no cabían)"):
-            st.text("\n".join(izq))
-    if reducidos:
-        with st.expander(f"{len(reducidos)} códigos reducidos a {minimo} mm o más pegados al texto para que cupieran"):
-            st.text("\n".join(reducidos))
+    st.success(f"{len(r['puestos'])} códigos puestos.")
+    if r["sin_ean"]:
+        st.warning(f"**{len(r['sin_ean'])} referencias sin EAN** (no están en los Excel subidos o el EAN está vacío): "
+                   + ", ".join(r["sin_ean"]))
+    if r["recolocados"]:
+        with st.expander(f"{len(r['recolocados'])} filas descuadradas en el Excel: EAN encontrado en otra columna"):
+            st.text("\n".join(r["recolocados"]))
+    if r["malos"]:
+        st.warning(f"**EAN incorrectos en el ERP** (dígito de control mal): " + ", ".join(r["malos"]))
+    if r["sin_sitio"]:
+        st.error(f"**Sin sitio para el código** (revisa la maqueta): " + ", ".join(r["sin_sitio"]))
+    if r["izq"]:
+        with st.expander(f"{len(r['izq'])} códigos puestos a la izquierda de la referencia (a la derecha no cabían)"):
+            st.text("\n".join(r["izq"]))
+    if r["reducidos"]:
+        with st.expander(f"{len(r['reducidos'])} códigos reducidos a {r['minimo']} mm o más pegados al texto para que cupieran"):
+            st.text("\n".join(r["reducidos"]))
 
-    base = os.path.splitext(pdf.name)[0]
-    st.download_button("⬇ Descargar catálogo con EAN", salida, f"{base}_EAN.pdf", "application/pdf", type="primary")
+    mb = len(r["salida"]) / 1_000_000
+    args = dict(label=f"⬇ Descargar catálogo con EAN ({mb:.0f} MB)", data=r["salida"], file_name=r["nombre"],
+                mime="application/pdf", type="primary")
+    try:
+        st.download_button(**args, on_click="ignore")   # descargar sin recargar la página
+    except TypeError:
+        st.download_button(**args)                       # Streamlit antiguo
+    if mb > 40:
+        st.caption(f"Es un PDF grande ({mb:.0f} MB): la descarga puede tardar un poco en empezar. Pulsa una sola vez y espera.")
     st.caption("Para imprenta, el PDF tal cual. En la impresora de la oficina, imprime con «Ajustar al área imprimible» "
                "para que no corte los bordes. Prueba siempre alguna página con la PDA antes de la tirada completa.")
