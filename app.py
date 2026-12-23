@@ -146,15 +146,22 @@ def poner_codigos(pdf_bytes, eans, modulo_mm, minimo_mm, alto_mm, margen_mm, sep
                 if True:
                     w, digito = ancho_barras(mod), 1.6 * MM
                     alto_bloque = (alto_mm + 3.5) * MM
+                    # el bloque de la ficha: la referencia y las líneas que tiene debajo (precio, medidas…)
+                    # a la altura del código. El código va al lado de todo el bloque, no solo de la referencia:
+                    # si la línea de medidas es más larga que la referencia, se pondría encima.
+                    abajo = linea.y1 - alto_bloque
+                    bloque = [l for l in lineas
+                              if l.y1 > abajo and l.y0 < linea.y1
+                              and l.x0 < linea.x1 + 3 * MM and l.x1 > linea.x0 - 3 * MM]
                     if lado == "der":
-                        x0 = linea.x1 + sep_usada
-                        caja_cod = (x0 - digito, linea.y1 - alto_bloque, x0 + w, linea.y1)
+                        x0 = max(l.x1 for l in bloque) + sep_usada
                     else:
-                        x0 = linea.x0 - sep_usada - w
-                        caja_cod = (x0 - digito, linea.y1 - alto_bloque, x0 + w, linea.y1)
+                        x0 = min(l.x0 for l in bloque) - sep_usada - w
+                    caja_cod = (x0 - digito, abajo, x0 + w, linea.y1)
                     if caja_cod[0] < borde or caja_cod[2] > ancho_pag - borde:
                         continue
-                    otros = [o for o in ocupado if o != (linea.x0, linea.y0, linea.x1, linea.y1)]
+                    propias = {(l.x0, l.y0, l.x1, l.y1) for l in bloque}
+                    otros = [o for o in ocupado if o not in propias]
                     guard = ocupado
                     ocupado = otros
                     ok = libre(caja_cod)
